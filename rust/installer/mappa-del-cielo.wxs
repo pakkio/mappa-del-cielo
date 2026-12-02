@@ -1,0 +1,39 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- Installer per utente: niente richiesta di amministratore, installa in %LocalAppData%\Programs\MappaDelCielo -->
+  <Package Name="Mappa del Cielo" Manufacturer="Mappa del Cielo" Version="1.0.0"
+           UpgradeCode="6F3B2C1E-8A47-4D9B-9C21-5E7A3F0B4D82" Scope="perUser" Language="1040" Codepage="1252">
+    <MajorUpgrade DowngradeErrorMessage="È già installata una versione più recente di Mappa del Cielo." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="MappaDelCielo">
+        <Component Id="MainExe">
+          <File Id="AppExe" Source="$(var.DistDir)\mappa-del-cielo.exe" />
+          <RegistryValue Root="HKCU" Key="Software\MappaDelCielo" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+          <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut">
+        <Shortcut Id="StartShortcut" Name="Mappa del Cielo" Description="Tema natale e analisi della personalità"
+                  Target="[INSTALLFOLDER]mappa-del-cielo.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\MappaDelCielo" Name="startmenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcut">
+        <Shortcut Id="DeskShortcut" Name="Mappa del Cielo" Target="[INSTALLFOLDER]mappa-del-cielo.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\MappaDelCielo" Name="desktop" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Mappa del Cielo">
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+  </Package>
+</Wix>

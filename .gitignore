@@ -1,0 +1,9 @@
+# dati personali e chiavi: mai nel repository
+profiles.json
+*.json.tmp
+.env
+
+# prodotti di compilazione
+rust/target/
+dist/
+__pycache__/
