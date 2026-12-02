@@ -9,8 +9,8 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      # La firma si attiva solo quando i segreti di Azure Trusted Signing sono configurati
-      HAS_SIGNING: ${{ secrets.AZURE_CLIENT_ID != '' }}
+      # La firma con SignPath si attiva solo quando il token è configurato tra i segreti
+      HAS_SIGNING: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,48 +27,73 @@ jobs:
         working-directory: rust
         run: cargo build --release
 
+      - name: Prepara l'eseguibile da firmare
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force unsigned-exe | Out-Null
+          Copy-Item rust\target\release\mappa-del-cielo.exe unsigned-exe\
+
+      # ---- Firma 1: eseguibile ----
+      - name: Carica l'eseguibile non firmato
+        if: env.HAS_SIGNING == 'true'
+        id: upload-exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe-non-firmato
+          path: unsigned-exe/mappa-del-cielo.exe
+
+      - name: Firma l'eseguibile con SignPath
+        if: env.HAS_SIGNING == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'mappa-del-cielo' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: exe
+          github-artifact-id: ${{ steps.upload-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-exe
+
       - name: Prepara dist
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item rust\target\release\mappa-del-cielo.exe dist\
-
-      - name: Firma l'eseguibile
-        if: env.HAS_SIGNING == 'true'
-        uses: azure/trusted-signing-action@v0.5.1
-        with:
-          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
-          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
-          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
-          files-folder: ${{ github.workspace }}\dist
-          files-folder-filter: exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
+          $src = if ($env:HAS_SIGNING -eq 'true') { 'signed-exe\mappa-del-cielo.exe' } else { 'unsigned-exe\mappa-del-cielo.exe' }
+          Copy-Item $src dist\mappa-del-cielo.exe -Force
 
       - name: Crea l'installer MSI
         shell: pwsh
         working-directory: rust
-        run: wix build installer\mappa-del-cielo.wxs -d "DistDir=$env:GITHUB_WORKSPACE\dist" -o "$env:GITHUB_WORKSPACE\dist\MappaDelCielo-1.0.0.msi"
+        run: wix build installer\mappa-del-cielo.wxs -d "DistDir=$env:GITHUB_WORKSPACE\dist" -o "$env:GITHUB_WORKSPACE\unsigned-msi\MappaDelCielo-1.0.0.msi"
 
-      - name: Firma l'MSI
+      # ---- Firma 2: MSI ----
+      - name: Carica l'MSI non firmato
         if: env.HAS_SIGNING == 'true'
-        uses: azure/trusted-signing-action@v0.5.1
+        id: upload-msi
+        uses: actions/upload-artifact@v4
         with:
-          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
-          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
-          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
-          files-folder: ${{ github.workspace }}\dist
-          files-folder-filter: msi
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
+          name: msi-non-firmato
+          path: unsigned-msi/MappaDelCielo-1.0.0.msi
+
+      - name: Firma l'MSI con SignPath
+        if: env.HAS_SIGNING == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'mappa-del-cielo' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: msi
+          github-artifact-id: ${{ steps.upload-msi.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-msi
+
+      - name: Raccogli i file finali
+        shell: pwsh
+        run: |
+          $msi = if ($env:HAS_SIGNING -eq 'true') { 'signed-msi\MappaDelCielo-1.0.0.msi' } else { 'unsigned-msi\MappaDelCielo-1.0.0.msi' }
+          Copy-Item $msi dist\MappaDelCielo-1.0.0.msi -Force
 
       - uses: actions/upload-artifact@v4
         with:
