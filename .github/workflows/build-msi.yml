@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
     env:
       # La firma con SignPath si attiva solo quando il token è configurato tra i segreti
       HAS_SIGNING: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
@@ -106,4 +108,15 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/MappaDelCielo-1.0.0.msi
+          name: Mappa del Cielo ${{ github.ref_name }}
+          body: |
+            Installer per Windows di Mappa del Cielo Natale: tema natale con effemeridi reali, aspetti spiegati e analisi della personalità.
+
+            **Installazione:** scarica `MappaDelCielo-1.0.0.msi` ed eseguilo. Si installa per il tuo utente, senza permessi di amministratore, con collegamenti nel menu Start e sul desktop.
+
+            **Firma:** ${{ env.HAS_SIGNING == 'true' && 'l''installer è firmato con SignPath Foundation.' || 'questa versione NON è ancora firmata: Windows può mostrare l''avviso SmartScreen o, con Smart App Control attivo, bloccarla.' }}
+
+            **Analisi con intelligenza artificiale:** servono le chiavi `OPENCODEGO_API_KEY` o `OPENROUTER_API_KEY` nel file `.env` della tua cartella utente.
+          files: |
+            dist/MappaDelCielo-1.0.0.msi
+            dist/mappa-del-cielo.exe
